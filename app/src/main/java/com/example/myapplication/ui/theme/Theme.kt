@@ -17,7 +17,8 @@ private val DarkColorScheme = darkColorScheme(
     tertiary = ColorTertiary,
     error = ColorError,
     background = ColorBackground,
-    onBackground = ColorOnBackground
+    surface = ColorSurface,
+    onSurface = ColorOnSurface
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -26,7 +27,8 @@ private val LightColorScheme = lightColorScheme(
     tertiary = ColorTertiary,
     error = ColorError,
     background = ColorBackground,
-    onBackground = ColorOnBackground
+    surface = ColorSurface,
+    onSurface = ColorOnSurface
 
 )
 

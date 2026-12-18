@@ -11,7 +11,8 @@ import androidx.compose.ui.graphics.Color
 
 
 val ColorBackground = Color(0xFF181818)//053225
-val ColorOnBackground = Color(0xFF383838)
+val ColorSurface = Color(0xFF383838)
+val ColorOnSurface = Color(0xFF4B4B4B)
 val ColorPrimary = Color(0xFFEFEFEF)
 val ColorSecondary = Color(0xFFD9E76C)
 val ColorTertiary = Color(0xFFFF4A1C)

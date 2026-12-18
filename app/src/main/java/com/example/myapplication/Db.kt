@@ -11,8 +11,12 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.Update
+import androidx.room3.AutoMigration
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import java.time.LocalDateTime
+
+//import kotlinx.datetime.LocalDateTime
 
 @Entity
 data class BalanceMonthly(
@@ -25,11 +29,11 @@ data class BalanceMonthly(
 data class FixValue(
     @PrimaryKey(autoGenerate = true) val uid: Int = 0,
     @ColumnInfo(name = "balanceMonthlyId") val balanceMonthlyId: Int,
-    @ColumnInfo(name = "value") val value: Float,
+    @ColumnInfo(name = "value") val value: Float?,
     @ColumnInfo(name = "description") val description: String,
     @ColumnInfo(name = "notice") val notice: String,
     @ColumnInfo(name = "income") val income: Boolean,
-    @ColumnInfo(name = "expenses") val expenses: Boolean,
+    @ColumnInfo(name = "expense") val expenses: Boolean,
     @ColumnInfo(name = "monthly") val monthly: Boolean,
     @ColumnInfo(name = "quarterly") val quarterly: Boolean,
     @ColumnInfo(name = "semiannual") val semiannual: Boolean,
@@ -40,12 +44,12 @@ data class FixValue(
 data class VariableValue(
     @PrimaryKey(autoGenerate = true) val uid: Int = 0,
     @ColumnInfo(name = "balanceMonthlyId") val balanceMonthlyId: Int,
-    @ColumnInfo(name = "value") val value: Float,
+    @ColumnInfo(name = "value") val value: Float?,
     @ColumnInfo(name = "description") val description: String,
     @ColumnInfo(name = "notice") val notice: String,
     @ColumnInfo(name = "income") val income: Boolean,
-    @ColumnInfo(name = "expenses") val expenses: Boolean,
-    @ColumnInfo(name = "date") val date: LocalDateTime
+    @ColumnInfo(name = "expense") val expense: Boolean,
+    @ColumnInfo(name = "date") val date: Long
 )
 
 @Dao
@@ -58,8 +62,31 @@ interface BalanceDao {
     )
     suspend fun findBalanceByYearAndMonth(year: Int, month: Short): BalanceMonthly?
 
+    @Query(
+        """
+        SELECT * FROM VariableValue
+        WHERE balanceMonthlyId = :balanceId
+        ORDER BY date DESC
+        """
+    )
+    suspend fun findElementsByBalanceId(balanceId: Int): Array<VariableValue>
+
+    @Query(
+        """
+        SELECT * FROM VariableValue
+        WHERE uid = :id
+        ORDER BY date DESC
+        """
+    )
+    suspend fun findElementsById(id: Int): VariableValue
+
+
     @Insert
-    suspend fun insertBalance(balance: BalanceMonthly): Long
+    suspend fun insertBalance(balance: BalanceMonthly)
+    @Insert
+    suspend fun insertElement(element: VariableValue)
+    @Update
+    suspend fun updateElement(element: VariableValue)
 }
 
 
@@ -94,7 +121,9 @@ interface BalanceDao {
 //    suspend fun delete(user: User)
 //}
 
-@Database(entities = [BalanceMonthly::class], version = 1)
+@Database(
+    entities = [BalanceMonthly::class, VariableValue::class, FixValue::class],
+    version = 2)
 abstract class AppDatabase : RoomDatabase() {
 //    abstract fun userDao(): UserDao
     abstract fun balanceDao(): BalanceDao

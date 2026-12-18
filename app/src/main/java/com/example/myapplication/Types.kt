@@ -32,7 +32,7 @@ import java.time.LocalDateTime
 //    val date: LocalDateTime
 //)
 
-data class BalanceItem(
+data class BalanceElement(
     val text: String,
     val number: Int
 )
