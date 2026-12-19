@@ -18,7 +18,7 @@ private val DarkColorScheme = darkColorScheme(
     error = ColorError,
     background = ColorBackground,
     surface = ColorSurface,
-    onSurface = ColorOnSurface
+    onSurface = ColorOnSurface,
 )
 
 private val LightColorScheme = lightColorScheme(

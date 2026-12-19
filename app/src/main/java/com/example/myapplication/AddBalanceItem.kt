@@ -119,8 +119,6 @@ class AddBalanceItem : ComponentActivity() {
                     val balanceDao = db.balanceDao()
                     variableValueElement = balanceDao.findElementsById(elementId)
 
-                    println("call from DB")
-                    println(variableValueElement)
 
                     db.close()
                     dbRequestFinished = true
@@ -148,7 +146,7 @@ class AddBalanceItem : ComponentActivity() {
         }
     }
 
-    @OptIn(ExperimentalTime::class, ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalTime::class)
     @Composable
     fun ItemForm(element: VariableValue) {
         val context = LocalContext.current
@@ -447,7 +445,7 @@ class AddBalanceItem : ComponentActivity() {
                 )
                 println("save elementid -1")
                 println(balanceElement)
-                balanceDao.insertElement(balanceElement)
+                balanceDao.insertVariableValue(balanceElement)
             }else{
                 val balanceElement = VariableValue(
                     uid = elementId,

@@ -25,30 +25,43 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -76,42 +89,68 @@ class MainActivity : ComponentActivity() {
         val balanceDao = db.balanceDao()
 
         setContent {
+            val targetView = intent.getIntExtra("TARGET_VIEW", 0)
+            var currentView by rememberSaveable { mutableStateOf(
+                value = when (targetView) {
+                    0 -> { AppDestinations.START }
+                    1 -> { AppDestinations.FIX }
+                    2 -> { AppDestinations.OVERVIEW }
+                    else -> { AppDestinations.SETTINGS }
+                }
+            )}
 
             var currentBalance by remember { mutableStateOf<BalanceMonthly?>(null) }
             var balanceElementsByDay by remember {mutableStateOf<Map<String, List<VariableValue>>>(emptyMap())}
             var loading by remember { mutableStateOf(true) }
+
+            var activeFixValueGroup by remember { mutableStateOf<FixValueGroup?>(null) }
 
             val today = LocalDateTime.now()
             val year = today.year
             val month = today.monthValue.toShort()
 
             LaunchedEffect(year, month) {
+
+                activeFixValueGroup = balanceDao.findActiveFixValueGroup()
+
+                if (activeFixValueGroup == null){
+                    val fixValueGroup = FixValueGroup(
+                        name = "Fixed Values",
+                        active = true
+                    )
+                    balanceDao.insertFixValueGroup(fixValueGroup)
+                    activeFixValueGroup = balanceDao.findActiveFixValueGroup()
+                }
+
+                println(activeFixValueGroup)
+
                 currentBalance = balanceDao.findBalanceByYearAndMonth(year, month)
                 if (currentBalance == null) {
+
                     val balance = BalanceMonthly(
                         month = month,
-                        year = year
+                        year = year,
+                        fixValueId = activeFixValueGroup!!.uid
                     )
                     balanceDao.insertBalance(balance)
                     currentBalance = balanceDao.findBalanceByYearAndMonth(year, month)
-                }else{
-                    val balanceElements = balanceDao.findElementsByBalanceId(currentBalance!!.uid)
-
-                    balanceElements.forEach {
-                        val dateFormat = LocalDate.Format {
-                            day()
-                            char('.')
-                            monthNumber()
-                        }
-                        val dayString = Instant.fromEpochSeconds(it.date).toLocalDateTime(TimeZone.UTC).date.format(dateFormat)
-                        balanceElementsByDay = balanceElementsByDay + (
-                                dayString to (balanceElementsByDay[dayString].orEmpty() + it)
-                                )
-
-
-                    }
-
                 }
+
+                val balanceElements = balanceDao.findElementsByBalanceId(currentBalance!!.uid)
+
+                balanceElements.forEach {
+                    val dateFormat = LocalDate.Format {
+                        day()
+                        char('.')
+                        monthNumber()
+                    }
+                    val dayString = Instant.fromEpochSeconds(it.date).toLocalDateTime(TimeZone.UTC).date.format(dateFormat)
+                    balanceElementsByDay = balanceElementsByDay + (
+                            dayString to (balanceElementsByDay[dayString].orEmpty() + it)
+                            )
+                }
+
+
                 loading = false
                 db.close()
             }
@@ -119,14 +158,47 @@ class MainActivity : ComponentActivity() {
 
 
             MyApplicationTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                val itemColors = NavigationSuiteDefaults.itemColors(
+                    navigationBarItemColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+
+                NavigationSuiteScaffold(
+                    navigationSuiteItems = {
+                        AppDestinations.entries.forEach {
+                            item(
+                                icon = {
+                                    Icon(
+                                        it.icon,
+                                        contentDescription = it.label
+                                    )
+                                },
+                                label = { Text(it.label) },
+                                selected = it == currentView,
+                                onClick = { currentView = it },
+                                colors = itemColors
+                            )
+                        }
+                    },
+                    navigationSuiteColors = NavigationSuiteDefaults.colors(
+                        navigationBarContainerColor = MaterialTheme.colorScheme.background
+                    )
+
                 ) {
-                    when {
-                        loading -> CircularProgressIndicator()
-                        currentBalance == null -> Text("Error no balance found for $month $year")
-                        else -> BalanceMonthly(balance = currentBalance!!, balanceElementsByDay = balanceElementsByDay)
+                    if (currentView == AppDestinations.START){
+                        when {
+                            loading -> CircularProgressIndicator()
+                            else -> Start(balance = currentBalance!!, balanceElementsByDay = balanceElementsByDay)
+                        }
+                    }else if(currentView == AppDestinations.FIX){
+                        when {
+                            loading -> CircularProgressIndicator()
+                            else -> Fix(activeFixValueGroup!!)
+                        }
+
                     }
                 }
 
@@ -135,8 +207,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+enum class AppDestinations(
+    val label: String,
+    val icon: ImageVector,
+) {
+    START("Start", Icons.Default.DateRange),
+    FIX("Fix", Icons.Default.DateRange),
+    OVERVIEW("Overview", Icons.Default.DateRange),
+    SETTINGS("Settings", Icons.Default.DateRange)
+}
+
 @Composable
-fun BalanceMonthly(balance: BalanceMonthly, balanceElementsByDay: Map<String, List<VariableValue>>) {
+fun Start(balance: BalanceMonthly, balanceElementsByDay: Map<String, List<VariableValue>>) {
     val monat = Month.of(balance.month.toInt()).name
     val context = LocalContext.current
     val borderColor = MaterialTheme.colorScheme.onSurface
@@ -148,7 +230,7 @@ fun BalanceMonthly(balance: BalanceMonthly, balanceElementsByDay: Map<String, Li
                     .fillMaxWidth()
                     .wrapContentHeight()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .padding(16.dp)
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
@@ -164,7 +246,7 @@ fun BalanceMonthly(balance: BalanceMonthly, balanceElementsByDay: Map<String, Li
                 }
             }
             LazyColumn(modifier = Modifier
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                 .fillMaxWidth()
             ) {
                 balanceElementsByDay.forEach { (dayString, elements) ->
@@ -264,4 +346,259 @@ fun BalanceMonthly(balance: BalanceMonthly, balanceElementsByDay: Map<String, Li
             Text(text = "+", textAlign = TextAlign.Center)
         }
     }
+}
+
+@Composable
+fun Fix(fixValueGroup: FixValueGroup){
+
+    val context = LocalContext.current
+
+    val borderColor = MaterialTheme.colorScheme.onSurface
+
+
+//    var fixValueElements = emptyArray<FixValue>()
+    var fixValueElementsIncome by remember { mutableStateOf<List<FixValue>>(emptyList())}
+    var fixValueElementsExpense by remember { mutableStateOf<List<FixValue>>(emptyList())}
+    var dbRequestFinished by remember { mutableStateOf(false)}
+
+    // DB Call
+    LaunchedEffect(fixValueGroup) {
+        val db =
+            Room.databaseBuilder<AppDatabase>(context.applicationContext, "walletmeter")
+                .setDriver(AndroidSQLiteDriver())
+                .fallbackToDestructiveMigration()
+                .build()
+        val balanceDao = db.balanceDao()
+
+        val fixValueElements = balanceDao.findFixValuesByGroupId(fixValueGroup.uid)
+
+        fixValueElements.forEach { value ->
+            if (value.income){
+                fixValueElementsIncome = fixValueElementsIncome + value
+            }else{
+                fixValueElementsExpense = fixValueElementsExpense + value
+            }
+        }
+
+
+        db.close()
+        dbRequestFinished = true
+    }
+
+
+    // Content
+    if (dbRequestFinished) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(16.dp)
+                ) {
+                    Text(text = fixValueGroup.name)
+                }
+                Column(
+                    modifier = Modifier
+                        .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+                ) {
+                    Text(text = "Income", modifier = Modifier.padding(bottom = 8.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        fixValueElementsIncome.forEachIndexed { index, element ->
+                            Row(
+                                modifier = Modifier
+                                    //                                        .padding(16.dp)
+                                    .clickable(onClick = {
+                                        context.startActivity(Intent(context, AddFixedElement::class.java).apply {
+                                            putExtra("FIX_VALUE_ID", element.uid)
+                                            putExtra("FIX_VALUE_GOUP_ID", fixValueGroup.uid)
+                                        })
+                                    }),
+
+                                ) {
+                                Column(
+                                    modifier = Modifier.weight(2f)
+                                        .padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        text = element.description,
+                                        textAlign = TextAlign.Start,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                        .padding(end = 16.dp, top = 16.dp, bottom = 16.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        text = "${element.value.toString()}€",
+                                        //                                    text = "value",
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                            }
+                            if (index < fixValueElementsIncome.lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = borderColor)
+                            }
+                        }
+                    }
+
+                    Text(text = "Expense", modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        fixValueElementsExpense.forEachIndexed { index, element ->
+                            Row(
+                                modifier = Modifier
+                                    //                                        .padding(16.dp)
+                                    .clickable(onClick = {
+                                        context.startActivity(Intent(context, AddFixedElement::class.java).apply {
+                                            putExtra("FIX_VALUE_ID", element.uid)
+                                            putExtra("FIX_VALUE_GOUP_ID", fixValueGroup.uid)
+                                        })
+                                    }),
+
+                                ) {
+                                Column(
+                                    modifier = Modifier.weight(2f)
+                                        .padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        text = element.description,
+                                        textAlign = TextAlign.Start,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                        .padding(end = 16.dp, top = 16.dp, bottom = 16.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        text = "-${element.value.toString()}€",
+                                        //                                    text = "value",
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                            }
+                            if (index < fixValueElementsExpense.lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = borderColor)
+                            }
+                        }
+                    }
+                }
+
+
+            }
+            Button(
+                onClick = {
+                    context.startActivity(Intent(context, AddFixedElement::class.java).apply {
+                        putExtra("FIX_VALUE_ID", -1)
+                        putExtra("FIX_VALUE_GOUP_ID", fixValueGroup.uid)
+                    })
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .navigationBarsPadding()
+                    .height(50.dp)
+                    .width(50.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                )
+            ) {
+                Text(text = "+", textAlign = TextAlign.Center)
+            }
+        }
+    }
+
+}
+
+@Composable
+fun FixElement(){
+    Row(
+        modifier = Modifier.padding(top = 16.dp)
+    ){
+
+    }
+}
+
+@Composable
+fun FixElementGroup(){
+    Row(
+        modifier = Modifier.padding(top = 16.dp)
+    ){
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(16.dp)
+        ) {
+            Text(text = "Name")
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ){
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("Income per month", textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("Value", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ){
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("Expense per month", textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("Value", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+
 }

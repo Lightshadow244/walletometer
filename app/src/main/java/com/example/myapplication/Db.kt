@@ -23,17 +23,25 @@ data class BalanceMonthly(
     @PrimaryKey(autoGenerate = true) val uid: Int = 0,
     @ColumnInfo(name = "month") val month: Short,
     @ColumnInfo(name = "year") val year: Int,
+    @ColumnInfo(name = "fixValueId") val fixValueId: Int,
     )
+
+@Entity
+data class FixValueGroup(
+    @PrimaryKey(autoGenerate = true) val uid: Int = 0,
+    @ColumnInfo(name = "name") val name: String,
+    @ColumnInfo(name = "active") val active: Boolean,
+)
 
 @Entity
 data class FixValue(
     @PrimaryKey(autoGenerate = true) val uid: Int = 0,
-    @ColumnInfo(name = "balanceMonthlyId") val balanceMonthlyId: Int,
+    @ColumnInfo(name = "valueGroupId") val valueGroupId: Int,
     @ColumnInfo(name = "value") val value: Float?,
     @ColumnInfo(name = "description") val description: String,
     @ColumnInfo(name = "notice") val notice: String,
     @ColumnInfo(name = "income") val income: Boolean,
-    @ColumnInfo(name = "expense") val expenses: Boolean,
+    @ColumnInfo(name = "expense") val expense: Boolean,
     @ColumnInfo(name = "monthly") val monthly: Boolean,
     @ColumnInfo(name = "quarterly") val quarterly: Boolean,
     @ColumnInfo(name = "semiannual") val semiannual: Boolean,
@@ -54,6 +62,7 @@ data class VariableValue(
 
 @Dao
 interface BalanceDao {
+
     @Query(
         """
         SELECT * FROM BalanceMonthly
@@ -80,13 +89,47 @@ interface BalanceDao {
     )
     suspend fun findElementsById(id: Int): VariableValue
 
+    @Query(
+        """
+        SELECT * FROM FixValueGroup
+        WHERE active = 1
+        """
+    )
+    suspend fun findActiveFixValueGroup(): FixValueGroup?
+
+    @Query(
+        """
+        SELECT * FROM FixValue
+        WHERE valueGroupId = :groupId
+        """
+    )
+    suspend fun findFixValuesByGroupId(groupId: Int): Array<FixValue>
+
+    @Query(
+        """
+        SELECT * FROM FixValue
+        WHERE uid = :id
+        """
+    )
+    suspend fun findFixValueById(id: Int): FixValue
+
 
     @Insert
     suspend fun insertBalance(balance: BalanceMonthly)
     @Insert
-    suspend fun insertElement(element: VariableValue)
+    suspend fun insertVariableValue(variableValue: VariableValue)
+    @Insert
+    suspend fun insertFixValueGroup(fixValueGroup: FixValueGroup)
+    @Insert
+    suspend fun insertFixValue(fixValue: FixValue)
+
+
+
+
     @Update
-    suspend fun updateElement(element: VariableValue)
+    suspend fun updateElement(variableValue: VariableValue)
+    @Update
+    suspend fun updateFixValue(fixValue: FixValue)
 }
 
 
@@ -122,8 +165,8 @@ interface BalanceDao {
 //}
 
 @Database(
-    entities = [BalanceMonthly::class, VariableValue::class, FixValue::class],
-    version = 2)
+    entities = [BalanceMonthly::class, VariableValue::class, FixValue::class, FixValueGroup::class],
+    version = 4)
 abstract class AppDatabase : RoomDatabase() {
 //    abstract fun userDao(): UserDao
     abstract fun balanceDao(): BalanceDao
