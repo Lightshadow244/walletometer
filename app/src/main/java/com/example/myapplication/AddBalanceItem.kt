@@ -2,9 +2,9 @@ package com.example.myapplication
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,10 +33,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimeInputDefaults
 import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.getSelectedDate
 import androidx.compose.material3.rememberDatePickerState
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.example.myapplication.ui.theme.MyApplicationTheme
@@ -67,7 +70,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format.char
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toJavaLocalDateTime
 import kotlinx.datetime.toKotlinMonth
@@ -78,22 +80,23 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 
-class AddBalanceItem : ComponentActivity() {
+class AddBalanceItem : BaseActivity() {
     @OptIn(ExperimentalTime::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val elementId = intent.getIntExtra("ELEMENT_ID", -1)
+        val elementId = intent.getLongExtra("ELEMENT_ID", -1)
 
 
         setContent {
+
             val today = Clock.System.now()
 
             var dbRequestFinished by remember { mutableStateOf(false)}
 
             var variableValueElement by remember { mutableStateOf<VariableValue?>(VariableValue(
                 uid=-1,
-                balanceMonthlyId = intent.getIntExtra("BALANCE_MONTHLY_ID", -1),
+                balanceMonthlyId = intent.getLongExtra("BALANCE_MONTHLY_ID", -1),
                 value = 0f,
                 description = "",
                 notice = "",
@@ -106,9 +109,9 @@ class AddBalanceItem : ComponentActivity() {
                     today
                         .toLocalDateTime(TimeZone.currentSystemDefault())
                         .time
-                ).toJavaLocalDateTime().toEpochSecond(java.time.ZoneOffset.UTC)
+                ).toJavaLocalDateTime().atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
             )) }
-            if (elementId != -1){
+            if (elementId != (-1).toLong()){
                 LaunchedEffect(elementId) {
                     // datenbank aufruf
                     val db =
@@ -132,11 +135,9 @@ class AddBalanceItem : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (elementId == -1){
-                        println("elementId -1")
+                    if (elementId == (-1).toLong()){
                         ItemForm(variableValueElement!!)
                     }else{
-                        println("elementId nicht -1")
                         if (dbRequestFinished){
                             ItemForm(variableValueElement!!)
                         }
@@ -204,7 +205,7 @@ class AddBalanceItem : ComponentActivity() {
                     .padding(horizontal = 10.dp, vertical = 10.dp)
 
             ) {
-                Text(text = "Add new balance item")
+                Text(text = "Add new variable value")
             }
             Row(Modifier.selectableGroup()) {
                 radioOptions.forEach { text ->
@@ -286,23 +287,47 @@ class AddBalanceItem : ComponentActivity() {
                             Popup(
                                 onDismissRequest = { showDatePicker = false },
                                 alignment = Alignment.TopStart,
-                                offset = IntOffset(x = 0, y = with(LocalDensity.current) { 72.dp.roundToPx() })
+                                offset = IntOffset(x = 0, y = with(LocalDensity.current) { 72.dp.roundToPx() }),
+
                             ) {
                                 Surface(
                                     modifier = Modifier.width(360.dp),
                                     shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    color = MaterialTheme.colorScheme.background,
                                     shadowElevation = 6.dp
                                 ) {
-                                    DatePicker(
-                                        state = datePickerState,
-                                        title = null,
-                                        headline = null,
-                                        showModeToggle = false,
-                                        colors = DatePickerDefaults.colors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    Column() {
+                                        DatePicker(
+                                            state = datePickerState,
+                                            title = null,
+                                            headline = null,
+                                            showModeToggle = false,
+                                            colors = DatePickerDefaults.colors(
+                                                containerColor = MaterialTheme.colorScheme.background,
+                                                dayContentColor = MaterialTheme.colorScheme.primary,
+                                                selectedDayContainerColor = MaterialTheme.colorScheme.surface,
+                                                selectedDayContentColor = MaterialTheme.colorScheme.primary
+
+                                            )
                                         )
-                                    )
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(16.dp)
+                                                .fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End
+                                        ){
+                                            Button(
+                                                onClick = {showDatePicker = false},
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                )
+                                            ) {
+                                                Text("Ok")
+                                            }
+                                        }
+
+                                    }
+
                                 }
                             }
                         }
@@ -337,19 +362,45 @@ class AddBalanceItem : ComponentActivity() {
                                 offset = IntOffset(
                                     x = 0,
                                     y = with(LocalDensity.current) { 72.dp.roundToPx() }
-                                )
+                                ),
+                                properties = PopupProperties(focusable = true)
                             ) {
-                                Column(){
-                                    TimePicker(
-                                        state = timePickerState,
-                                    )
-                                    Button(
-                                        onClick = {showTimePicker = false}
+                                Surface(
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.background,
+                                    shadowElevation = 6.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp)
                                     ) {
-                                        Text(text = "Ok", textAlign = TextAlign.Center)
+                                        TimeInput(
+                                            state = timePickerState,
+                                            colors = TimeInputDefaults.colors(
+                                                containerColor = MaterialTheme.colorScheme.background,
+                                                timeTextFieldColors = OutlinedTextFieldDefaults.colors(
+                                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                    unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                                                    focusedTextColor = MaterialTheme.colorScheme.primary,
+                                                    unfocusedTextColor = MaterialTheme.colorScheme.primary,
+                                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                                    unfocusedBorderColor = MaterialTheme.colorScheme.primary,
+                                                )
+                                            )
+                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.End
+                                        ) {
+                                            Button(
+                                                onClick = { showTimePicker = false },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                )
+                                            ) {
+                                                Text(text = "Ok", textAlign = TextAlign.Center)
+                                            }
+                                        }
                                     }
                                 }
-
                             }
                         }
                     }
@@ -380,7 +431,7 @@ class AddBalanceItem : ComponentActivity() {
                                 descriptionString,
                                 notice.text.toString(),
                                 selectedOption == "Income",
-                                selectedOption == "Cost",
+                                selectedOption == "Expense",
                                 datePickerState,
                                 timePickerState
                             )
@@ -407,7 +458,7 @@ class AddBalanceItem : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     suspend fun saveBalanceElementToDb(
-        elementId: Int,
+        elementId: Long,
         value: Float?,
         description: String,
         notice: String,
@@ -433,15 +484,19 @@ class AddBalanceItem : ComponentActivity() {
         if (year != null && month != null && day != null) {
             val date = LocalDate(year, month.toKotlinMonth(), day)
             val time = LocalTime(time.hour, time.minute)
-            if (elementId == -1) {
+
+            println(LocalDateTime(date, time).toJavaLocalDateTime().atZone(java.time.ZoneId.systemDefault()).toEpochSecond())
+
+            if (elementId == (-1).toLong()) {
                 val balanceElement = VariableValue(
-                    balanceMonthlyId = intent.getIntExtra("BALANCE_MONTHLY_ID", -1),
+                    balanceMonthlyId = intent.getLongExtra("BALANCE_MONTHLY_ID", -1),
                     value = value,
                     description = description,
                     notice = notice,
                     income = income,
                     expense = expense,
-                    date = LocalDateTime(date, time).toJavaLocalDateTime().toEpochSecond(java.time.ZoneOffset.UTC)
+//                    date = LocalDateTime(date, time).toJavaLocalDateTime().toEpochSecond(java.time.ZoneOffset.UTC)
+                    date = LocalDateTime(date, time).toJavaLocalDateTime().atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
                 )
                 println("save elementid -1")
                 println(balanceElement)
@@ -449,13 +504,14 @@ class AddBalanceItem : ComponentActivity() {
             }else{
                 val balanceElement = VariableValue(
                     uid = elementId,
-                    balanceMonthlyId = intent.getIntExtra("BALANCE_MONTHLY_ID", -1),
+                    balanceMonthlyId = intent.getLongExtra("BALANCE_MONTHLY_ID", -1),
                     value = value,
                     description = description,
                     notice = notice,
                     income = income,
                     expense = expense,
-                    date = LocalDateTime(date, time).toJavaLocalDateTime().toEpochSecond(java.time.ZoneOffset.UTC)
+//                    date = LocalDateTime(date, time).toJavaLocalDateTime().toEpochSecond(java.time.ZoneOffset.UTC)
+                    date = LocalDateTime(date, time).toJavaLocalDateTime().atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
                 )
                 println("save elementid not -1")
                 println(balanceElement)

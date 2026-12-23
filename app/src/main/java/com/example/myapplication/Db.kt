@@ -20,23 +20,23 @@ import java.time.LocalDateTime
 
 @Entity
 data class BalanceMonthly(
-    @PrimaryKey(autoGenerate = true) val uid: Int = 0,
+    @PrimaryKey(autoGenerate = true) val uid: Long = 0,
     @ColumnInfo(name = "month") val month: Short,
     @ColumnInfo(name = "year") val year: Int,
-    @ColumnInfo(name = "fixValueId") val fixValueId: Int,
+    @ColumnInfo(name = "fixValueGroupId") val fixValueGroupId: Long,
     )
 
 @Entity
 data class FixValueGroup(
-    @PrimaryKey(autoGenerate = true) val uid: Int = 0,
+    @PrimaryKey(autoGenerate = true) val uid: Long = 0,
     @ColumnInfo(name = "name") val name: String,
-    @ColumnInfo(name = "active") val active: Boolean,
+//    @ColumnInfo(name = "active") val active: Boolean,
 )
 
 @Entity
 data class FixValue(
-    @PrimaryKey(autoGenerate = true) val uid: Int = 0,
-    @ColumnInfo(name = "valueGroupId") val valueGroupId: Int,
+    @PrimaryKey(autoGenerate = true) val uid: Long = 0,
+    @ColumnInfo(name = "valueGroupId") val valueGroupId: Long,
     @ColumnInfo(name = "value") val value: Float?,
     @ColumnInfo(name = "description") val description: String,
     @ColumnInfo(name = "notice") val notice: String,
@@ -50,8 +50,8 @@ data class FixValue(
 
 @Entity
 data class VariableValue(
-    @PrimaryKey(autoGenerate = true) val uid: Int = 0,
-    @ColumnInfo(name = "balanceMonthlyId") val balanceMonthlyId: Int,
+    @PrimaryKey(autoGenerate = true) val uid: Long = 0,
+    @ColumnInfo(name = "balanceMonthlyId") val balanceMonthlyId: Long,
     @ColumnInfo(name = "value") val value: Float?,
     @ColumnInfo(name = "description") val description: String,
     @ColumnInfo(name = "notice") val notice: String,
@@ -73,12 +73,20 @@ interface BalanceDao {
 
     @Query(
         """
+        SELECT * FROM BalanceMonthly
+        WHERE uid LIKE :id 
+        """
+    )
+    suspend fun findBalanceById(id: Long): BalanceMonthly?
+
+    @Query(
+        """
         SELECT * FROM VariableValue
         WHERE balanceMonthlyId = :balanceId
         ORDER BY date DESC
         """
     )
-    suspend fun findElementsByBalanceId(balanceId: Int): Array<VariableValue>
+    suspend fun findElementsByBalanceId(balanceId: Long): Array<VariableValue>
 
     @Query(
         """
@@ -87,15 +95,23 @@ interface BalanceDao {
         ORDER BY date DESC
         """
     )
-    suspend fun findElementsById(id: Int): VariableValue
+    suspend fun findElementsById(id: Long): VariableValue
+
+
+    @Query(
+        """
+            SELECT * FROM FixValueGroup
+        """
+    )
+    suspend fun findFixValueGroups(): Array<FixValueGroup>
 
     @Query(
         """
         SELECT * FROM FixValueGroup
-        WHERE active = 1
+        WHERE uid = :groupId
         """
     )
-    suspend fun findActiveFixValueGroup(): FixValueGroup?
+    suspend fun findFixValueGroupById(groupId: Long): FixValueGroup?
 
     @Query(
         """
@@ -103,7 +119,7 @@ interface BalanceDao {
         WHERE valueGroupId = :groupId
         """
     )
-    suspend fun findFixValuesByGroupId(groupId: Int): Array<FixValue>
+    suspend fun findFixValuesByGroupId(groupId: Long): Array<FixValue>
 
     @Query(
         """
@@ -111,17 +127,18 @@ interface BalanceDao {
         WHERE uid = :id
         """
     )
-    suspend fun findFixValueById(id: Int): FixValue
+    suspend fun findFixValueById(id: Long): FixValue
 
 
     @Insert
-    suspend fun insertBalance(balance: BalanceMonthly)
+    suspend fun insertBalance(balance: BalanceMonthly): Long
     @Insert
-    suspend fun insertVariableValue(variableValue: VariableValue)
+    suspend fun insertVariableValue(variableValue: VariableValue): Long
     @Insert
-    suspend fun insertFixValueGroup(fixValueGroup: FixValueGroup)
+    suspend fun insertFixValueGroup(fixValueGroup: FixValueGroup): Long
     @Insert
-    suspend fun insertFixValue(fixValue: FixValue)
+    suspend fun insertFixValue(fixValue: FixValue): Long
+
 
 
 
@@ -130,45 +147,23 @@ interface BalanceDao {
     suspend fun updateElement(variableValue: VariableValue)
     @Update
     suspend fun updateFixValue(fixValue: FixValue)
+    @Update
+    suspend fun updateFixValueGroup(fixValueGroup: FixValueGroup)
+    @Query(
+        """
+            UPDATE BalanceMonthly
+            SET fixValueGroupId = :fixValueGroupId
+            WHERE uid = :balanceId
+        """
+    )
+    suspend fun updateBalanceFixGroupId(balanceId: Long, fixValueGroupId: Long)
 }
 
 
-// ------------------------------------------------
-//@Entity
-//data class User(
-//    @PrimaryKey val uid: Int,
-//    @ColumnInfo(name = "first_name") val firstName: String,
-//    @ColumnInfo(name = "last_name") val lastName: String
-//)
-//
-//@Dao
-//interface UserDao {
-//    @Query("SELECT * FROM user")
-//    suspend fun getAll(): List<User>
-//
-//    @Query("SELECT * FROM user WHERE uid IN (:userIds)")
-//    suspend fun loadAllByIds(userIds: IntArray): List<User>
-//
-//    @Query(
-//        """
-//        SELECT * FROM user
-//        WHERE first_name LIKE :first AND last_name LIKE :last LIMIT 1
-//        """
-//    )
-//    suspend fun findByName(first: String, last: String): User
-//
-//    @Insert
-//    suspend fun insertAll(vararg users: User)
-//
-//    @Delete
-//    suspend fun delete(user: User)
-//}
-
 @Database(
     entities = [BalanceMonthly::class, VariableValue::class, FixValue::class, FixValueGroup::class],
-    version = 4)
+    version = 8)
 abstract class AppDatabase : RoomDatabase() {
-//    abstract fun userDao(): UserDao
     abstract fun balanceDao(): BalanceDao
 }
 

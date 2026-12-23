@@ -2,7 +2,6 @@ package com.example.myapplication
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -20,13 +19,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,21 +42,17 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toJavaLocalDateTime
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.ExperimentalTime
 
-class AddFixedElement : ComponentActivity() {
+class AddFixElement : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
 
 
         setContent {
-            val fixValueId = intent.getIntExtra("FIX_VALUE_ID", -1)
-            val fixValueGroupId = intent.getIntExtra("FIX_VALUE_GOUP_ID", -1)
+
+            val fixValueId = intent.getLongExtra("FIX_VALUE_ID", -1)
+            val fixValueGroupId = intent.getLongExtra("FIX_VALUE_GOUP_ID", -1)
             var dbRequestFinished by remember { mutableStateOf(false)}
 
             var fixValueEl by remember { mutableStateOf<FixValue?>(FixValue(
@@ -76,7 +69,7 @@ class AddFixedElement : ComponentActivity() {
                 yearly = false
             )) }
 
-            if (fixValueId != -1){
+            if (fixValueId != (-1).toLong()){
                 LaunchedEffect(fixValueId) {
                     val db =
                         Room.databaseBuilder<AppDatabase>(applicationContext, "walletmeter")
@@ -97,7 +90,7 @@ class AddFixedElement : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (fixValueId == -1){
+                    if (fixValueId == (-1).toLong()){
                         ItemForm(fixValueEl!!)
                     }else{
                         if (dbRequestFinished){
@@ -158,10 +151,10 @@ class AddFixedElement : ComponentActivity() {
                     .fillMaxWidth()
                     .wrapContentHeight()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .padding(16.dp)
 
             ) {
-                Text(text = "Add new fix value element")
+                Text(text = "Add new fix value")
             }
 
             Row(Modifier.selectableGroup()) {
@@ -277,7 +270,7 @@ class AddFixedElement : ComponentActivity() {
                                 descriptionString,
                                 notice.text.toString(),
                                 selectedOption == "Income",
-                                selectedOption == "Cost",
+                                selectedOption == "Expense",
                                 selectedOptionMonthly == "Monthly",
                                 selectedOptionMonthly == "Quarterly",
                                 selectedOptionMonthly == "Semiannual",
@@ -307,8 +300,8 @@ class AddFixedElement : ComponentActivity() {
     }
 
     suspend fun saveFixValueElement(
-        elementId: Int,
-        valueGroupId: Int,
+        elementId: Long,
+        valueGroupId: Long,
         value: Float?,
         description: String,
         notice: String,
@@ -327,7 +320,7 @@ class AddFixedElement : ComponentActivity() {
                 .build()
         val balanceDao = db.balanceDao()
 
-        if (elementId == -1){
+        if (elementId == (-1).toLong()){
 
             val fixValue = FixValue(
                 valueGroupId = valueGroupId,
